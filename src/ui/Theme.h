@@ -9,13 +9,12 @@ inline QString styleSheet(const QColor& background = defaultBackground()) {
 QWidget { color: @text@; font-family: "Microsoft YaHei UI"; font-size: 12px; }
 QMainWindow, QDialog { background: @window@; }
 QWidget#sidebar { background: @sidebar@; border-right: 1px solid @border@; }
-QFrame#card { background: @card@; border: 1px solid @border@; border-radius: 10px; }
-QFrame#phaseAngleCard, QFrame#canFdCounterCard { background: @card@; border: 1px solid @border@; border-radius: 10px; }
+QFrame#card, QFrame#phaseAngleCard, QFrame#canFdCounterCard { background: @card@; border: 1px solid @panelBorder@; border-radius: 9px; }
 QFrame#phaseAngleCard QLabel#section, QFrame#canFdCounterCard QLabel#section { color: @text@; font-size: 15px; font-weight: 700; }
 QFrame#phaseAngleCard QLabel#muted, QFrame#canFdCounterCard QLabel#muted { color: @muted@; font-size: 11px; font-weight: 500; }
 QFrame#phaseAngleCard QLabel[dataValue="true"], QFrame#canFdCounterCard QLabel[dataValue="true"] { color: @accent@; font-family: "Consolas", "Microsoft YaHei UI"; font-size: 18px; font-weight: 700; }
 QLabel#phaseAngleStatus, QLabel#canFdCounterStatus { color: @muted@; font-size: 11px; font-weight: 600; }
-QFrame#statusPanel { background: @card@; border: 1px solid @border@; border-radius: 7px; }
+QFrame#statusPanel { background: @card@; border: 1px solid @panelBorder@; border-radius: 9px; }
 QFrame#statusWordBanner { background: @card@; border: 1px solid @border@; border-radius: 5px; }
 QFrame#statusWordBanner[statusState="normal"] { background: @successSurface@; border-color: @border@; }
 QFrame#statusWordBanner[statusState="fault"] { background: @dangerSurface@; border-color: @border@; }
@@ -26,7 +25,8 @@ QFrame#statusWordBanner[statusState="fault"] QLabel#globalStatusWordValue { colo
 QLabel#globalStatusWordTime { color: @muted@; font-size: 9px; }
 QPushButton#statusWordClear { padding: 2px 7px; min-width: 32px; min-height: 16px; max-height: 20px; font-size: 10px; }
 QFrame#scanPanel { background: @card@; border: 1px solid @border@; border-radius: 9px; }
-QWidget#plotCard { background: @card@; border: 1px solid @border@; border-radius: 9px; }
+QWidget#plotCard { background: @card@; border: 1px solid @panelBorder@; border-radius: 9px; }
+QLabel#sidebarSection { color: @muted@; font-size: 11px; font-weight: 600; padding: 5px 8px; }
 QLabel#muted { color: @muted@; }
 QLabel#sidebarProtocol { color: @muted@; padding-top: 2px; padding-bottom: 1px; }
 QLabel#releaseVersionHeading { color: @accent@; font-size: 18px; font-weight: 700; }
@@ -42,8 +42,8 @@ QLabel[dataValue="true"] { font-size: 18px; font-weight: 600; color: @text@; }
 QLabel[angleReading="true"] { font-size: 34px; font-weight: 700; color: @accent@; }
 QLabel#statusMetricName { color: @muted@; font-size: 10px; font-weight: 500; }
 QLabel#statusMetric { color: @accent@; font-family: "Consolas", "Microsoft YaHei UI"; font-size: 12px; font-weight: 700; }
-QLabel#plotTitle { font-size: 13px; font-weight: 600; color: @text@; }
-QLabel#plotHelp { font-size: 10px; color: @muted@; }
+QLabel#plotTitle { font-size: 14px; font-weight: 600; color: @text@; }
+QLabel#plotKey { color: @muted@; font-size: 11px; }
 QLabel#plotPaused { font-size: 10px; color: @warning@; }
 QLabel#statusTime { color: @muted@; font-family: "Consolas", "Microsoft YaHei UI"; font-size: 13px; font-weight: 600; }
 QLabel#liveStatus { color: @accent@; font-size: 13px; font-weight: 600; }
@@ -72,8 +72,8 @@ QLabel#calibrationTimeline { color: @text@; font-size: 13px; font-weight: 500; }
 QPushButton[calibrationAction="true"] { min-height: 24px; padding: 9px 14px; font-size: 13px; font-weight: 600; }
 QPushButton[alwaysAvailableAction="true"] { min-height: 24px; font-size: 13px; font-weight: 700; }
 QLabel#connectionIdentity { color: @muted@; background: @card@; border: 1px solid @border@; border-radius: 6px; padding: 7px 12px; font-size: 11px; font-weight: 600; }
-QLabel#refreshRate { color: @muted@; background: @card@; border: 1px solid @border@; border-radius: 6px; padding: 7px 10px; font-size: 11px; font-weight: 600; }
-QLabel#refreshRate[active="true"] { color: @accent@; background: @successSurface@; border-color: @border@; }
+QLabel#refreshRate { color: @muted@; padding: 6px; font-size: 12px; font-weight: 600; }
+QLabel#refreshRate[active="true"] { color: @accent@; }
 QLabel#connectionIdentity[connectionState="connecting"] { color: @warning@; background: @warningSurface@; border-color: @border@; }
 QLabel#connectionIdentity[connectionState="connected"] { color: @accent@; background: @successSurface@; border-color: @border@; }
 QLabel#connectionIdentity[connectionState="failed"] { color: @danger@; background: @dangerSurface@; border-color: @border@; }
@@ -93,11 +93,11 @@ QPushButton#autoConnectEntry:checked { color: @onAccent@; background: @accentFil
 QPushButton#statusAction { padding: 3px 10px; min-height: 16px; }
 QPushButton#sidebarToggle { color: @muted@; background: transparent; border: 1px solid @border@; border-radius: 6px; padding: 0; min-height: 0; font-size: 20px; font-weight: 600; }
 QPushButton#sidebarToggle:hover { color: @accent@; background: @hover@; border-color: @accent@; }
-QPushButton#nav { text-align: left; border: none; background: transparent; color: @muted@; padding: 8px 14px; }
-QPushButton#nav:checked { color: @accent@; background: @successSurface@; border-left: 3px solid @accent@; border-radius: 5px; }
+QPushButton#nav { text-align: left; border: none; border-radius: 6px; background: transparent; color: @text@; padding: 8px 11px; font-size: 13px; }
 QPushButton#nav:hover { background: @hover@; }
+QPushButton#nav:checked { color: @accent@; background: @activeSurface@; font-weight: 600; }
+QPushButton#nav:focus { border: 1px solid @accent@; }
 QPushButton#nav[compact="true"] { text-align: center; padding: 8px 3px; }
-QPushButton#nav[compact="true"]:checked { border-left: none; border-bottom: 3px solid @accent@; padding-bottom: 5px; }
 QLineEdit, QDoubleSpinBox, QSpinBox, QComboBox { color: @text@; background-color: @input@; border: 1px solid @border@; border-radius: 5px; padding: 7px; min-height: 18px; selection-background-color: @selection@; selection-color: @onSelection@; }
 QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus { color: @text@; background-color: @input@; border-color: @accent@; }
 QLineEdit[validationError="true"] { border-color: @border@; background: @dangerSurface@; }
@@ -173,6 +173,7 @@ QLabel#releaseBullet { color: @accent@; font-size: 16px; }
     sheet.replace("@hover@", colors.hover.name());
     sheet.replace("@pressed@", colors.pressed.name());
     sheet.replace("@border@", colors.border.name());
+    sheet.replace("@panelBorder@", colors.panelBorder.name());
     sheet.replace("@text@", colors.text.name());
     sheet.replace("@muted@", colors.muted.name());
     sheet.replace("@disabled@", colors.disabled.name());

@@ -30,6 +30,7 @@
 #include <QMessageBox>
 #include <QProcess>
 #include <QProgressBar>
+#include <QScreen>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QSpinBox>
@@ -68,8 +69,38 @@ QPushButton* action(QString s, QString role = {}) {
     b->setCursor(Qt::PointingHandCursor);
     return b;
 }
-const QStringList titles{"条形码扫描", "运动调试", "编码器校准", "线性度检查", "角度误差",
-                         "下线检查", "温度监测", "电机应答", "事件日志"};
+constexpr quintptr NativeMenuBarcodePage = 0x1A20;
+constexpr int barcodePage = 0;
+constexpr int motionPage = 1;
+struct NavigationItem {
+    const char* title;
+    const char* iconPath;
+};
+constexpr NavigationItem workspacePages[] = {
+    {"条形码扫描", "M3 5v14m3-14v14m4-14v14m3-14v14m2-14v14m4-14v14m2-14v14"},
+    {"运动调试", "M2 13h4l3-8 5 14 3-10 2 4h3"},
+    {"编码器校准", "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0z M12 2v5m0 10v5M2 12h5m10 0h5m-10 0 3-3"},
+    {"线性度检查", "M4 3v17h17M7 15l4-4 3 1 6-7"},
+    {"角度误差", "M20 19H4L16 4M10 12a9 9 0 0 1 3 7"},
+    {"下线检查", "M8 5H5v16h14V5h-3M9 3h6v4H9z M8 14l3 3 5-6"},
+    {"温度监测", "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0z M12 8v9m5-10h3m-3 4h2"},
+    {"电机应答", "M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"},
+    {"事件日志", "M5 3h14v18H5z M8 8h8m-8 4h8m-8 4h5"}
+};
+
+QIcon navigationIcon(const NavigationItem& item, const ThemeColors& colors) {
+    QIcon icon;
+    for (auto state : {QIcon::Off, QIcon::On}) {
+        const auto stroke = state == QIcon::On ? colors.accent : colors.muted;
+        const auto svg = QStringLiteral("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 24 24'>"
+                                        "<path d='%1' fill='none' stroke='%2' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/></svg>")
+                             .arg(QString::fromLatin1(item.iconPath), stroke.name());
+        QPixmap pixmap;
+        pixmap.loadFromData(svg.toUtf8(), "SVG");
+        icon.addPixmap(pixmap, QIcon::Normal, state);
+    }
+    return icon;
+}
 QString resolvedRecordDirectory(const QString& supplied) {
     if (!supplied.trimmed().isEmpty())
         return supplied;
@@ -103,8 +134,8 @@ MainWindow::MainWindow(QString directory, TransportKind transport, QWidget* pare
       temperatureRecorder_(resolvedRecordDirectory(directory)) {
     setWindowTitle("DEEP Robotics · " + i18n::text("关节调试系统") + " · V" +
                    QCoreApplication::applicationVersion());
-    resize(1366, 820);
-    setMinimumSize(1100, 700);
+    setMinimumSize(1100, 650);
+    resize(QSize(1366, 820).boundedTo(screen()->availableGeometry().size() - QSize(16, 56)));
     createAppearanceActions();
     QTimer::singleShot(0, this, &MainWindow::installNativeSystemMenu);
     auto* root = new QWidget;
@@ -114,12 +145,16 @@ MainWindow::MainWindow(QString directory, TransportKind transport, QWidget* pare
     horizontal->setSpacing(0);
     auto* sidebar = new QWidget;
     sidebar->setObjectName("sidebar");
-    sidebar->setFixedWidth(220);
     auto* nav = new QVBoxLayout(sidebar);
     nav->setContentsMargins(18, 12, 18, 14);
     nav->setSpacing(3);
     auto* sidebarToggleRow = new QHBoxLayout;
     sidebarToggleRow->setContentsMargins(0, 0, 0, 0);
+    auto* logo = new QLabel;
+    logo->setObjectName("brandingLogo");
+    logo->setFixedSize(134, 54);
+    logo->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    sidebarToggleRow->addWidget(logo);
     sidebarToggleRow->addStretch();
     auto* sidebarToggle = new QPushButton(QString::fromUtf8("‹"));
     sidebarToggle->setObjectName("sidebarToggle");
@@ -127,26 +162,21 @@ MainWindow::MainWindow(QString directory, TransportKind transport, QWidget* pare
     sidebarToggle->setFocusPolicy(Qt::NoFocus);
     sidebarToggleRow->addWidget(sidebarToggle);
     nav->addLayout(sidebarToggleRow);
-    auto* logo = new QLabel;
-    logo->setObjectName("brandingLogo");
-    const QPixmap logoPixmap(ThemeColors().light ? ":/resources/branding/deep-robotics-light.svg"
-                                                : ":/resources/branding/deep-robotics.svg");
-    logo->setPixmap(logoPixmap.scaled(184, 76, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    logo->setFixedSize(184, 76);
-    logo->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    nav->addWidget(logo);
-    nav->addSpacing(5);
-    auto* workspaceLabel = text("工作空间", "muted");
+    nav->addSpacing(12);
+    auto* workspaceLabel = text("工作空间", "sidebarSection");
     nav->addWidget(workspaceLabel);
-    for (int i = 0; i < titles.size(); ++i) {
-        auto* b = action(QString("%1    %2").arg(i + 1, 2, 10, QChar('0')).arg(i18n::text(titles[i])), "nav");
+    for (const auto& item : workspacePages) {
+        const int i = navigation_.size();
+        auto* b = action(item.title, "nav");
+        b->setIconSize(QSize(18, 18));
+        b->setAccessibleName(i18n::text(item.title));
         b->setCheckable(true);
         navigation_.append(b);
         nav->addWidget(b);
         connect(b, &QPushButton::clicked, this, [this, i] { selectPage(i); });
     }
     nav->addStretch();
-    auto* settingsLabel = text("设备与配置", "muted");
+    auto* settingsLabel = text("设备与配置", "sidebarSection");
     nav->addWidget(settingsLabel);
     auto* manage = action("设备管理");
     manage->setObjectName("deviceManageButton");
@@ -167,18 +197,15 @@ MainWindow::MainWindow(QString directory, TransportKind transport, QWidget* pare
                                        firmware_, storage_, protocolLabel};
     const auto applySidebarState = [sidebar, nav, sidebarToggle, expandedOnly, this](bool collapsed) {
         sidebar->setProperty("collapsed", collapsed);
-        sidebar->setFixedWidth(collapsed ? 68 : 220);
-        nav->setContentsMargins(collapsed ? 8 : 18, 12, collapsed ? 8 : 18, 14);
+        sidebar->setFixedWidth(collapsed ? 56 : 198);
+        nav->setContentsMargins(collapsed ? 6 : 12, 12, collapsed ? 6 : 12, 14);
         for (auto* widget : expandedOnly)
             widget->setVisible(!collapsed);
         for (int i = 0; i < navigation_.size(); ++i) {
             auto* button = navigation_[i];
-            button->setText(collapsed
-                                ? QString("%1").arg(i + 1, 2, 10, QChar('0'))
-                                : QString("%1    %2")
-                                      .arg(i + 1, 2, 10, QChar('0'))
-                                      .arg(i18n::text(titles[i])));
-            button->setToolTip(i18n::text(titles[i]));
+            const auto title = i18n::text(workspacePages[i].title);
+            button->setText(collapsed ? QString{} : title);
+            button->setToolTip(title);
             button->setProperty("compact", collapsed);
             button->style()->unpolish(button);
             button->style()->polish(button);
@@ -188,10 +215,29 @@ MainWindow::MainWindow(QString directory, TransportKind transport, QWidget* pare
         QSettings().setValue("ui/sidebarCollapsed", collapsed);
     };
     applySidebarState(QSettings().value("ui/sidebarCollapsed", false).toBool());
+    auto* showBarcode = new QAction(i18n::text("显示条形码扫描页"), this);
+    showBarcode->setObjectName("showBarcodePage");
+    showBarcode->setCheckable(true);
+    showBarcode->setChecked(QSettings().value("ui/showBarcodePage", false).toBool());
+    navigation_[barcodePage]->setVisible(showBarcode->isChecked());
+    sidebar->addAction(showBarcode);
+    sidebar->setContextMenuPolicy(Qt::ActionsContextMenu);
+    connect(showBarcode, &QAction::toggled, this, [this](bool visible) {
+        if (!visible && currentPage() == barcodePage)
+            selectPage(motionPage);
+        navigation_[barcodePage]->setVisible(visible);
+        QSettings().setValue("ui/showBarcodePage", visible);
+#ifdef Q_OS_WIN
+        if (nativeMenuInstalled_)
+            CheckMenuItem(GetSystemMenu(reinterpret_cast<HWND>(winId()), FALSE), NativeMenuBarcodePage,
+                          MF_BYCOMMAND | (visible ? MF_CHECKED : MF_UNCHECKED));
+#endif
+    });
     connect(sidebarToggle, &QPushButton::clicked, this, [sidebar, applySidebarState] {
         applySidebarState(!sidebar->property("collapsed").toBool());
     });
     horizontal->addWidget(sidebar);
+    refreshSidebarArtwork();
     auto* main = new QWidget;
     auto* vertical = new QVBoxLayout(main);
     vertical->setContentsMargins(20, 8, 20, 6);
@@ -209,13 +255,13 @@ MainWindow::MainWindow(QString directory, TransportKind transport, QWidget* pare
     autoConnect_->setAccessibleName(i18n::text("自动连接"));
     top->addWidget(autoConnect_);
     refreshRate_ = text(i18n::text("刷新率") + QStringLiteral("：0 Hz"), "refreshRate");
-    refreshRate_->setMinimumWidth(112);
+    refreshRate_->setMinimumWidth(90);
     refreshRate_->setAlignment(Qt::AlignCenter);
     refreshRate_->setProperty("active", false);
     refreshRate_->setToolTip(i18n::text("最近一秒内收到并通过解析的运动控制应答帧数量"));
     top->addWidget(refreshRate_);
     connectionIdentity_ = text("● 未连接", "connectionIdentity");
-    connectionIdentity_->setMinimumWidth(300);
+    connectionIdentity_->setMinimumWidth(80);
     connectionIdentity_->setAlignment(Qt::AlignCenter);
     connectionIdentity_->setProperty("connectionState", "disconnected");
     top->addWidget(connectionIdentity_);
@@ -235,7 +281,6 @@ MainWindow::MainWindow(QString directory, TransportKind transport, QWidget* pare
         QProcess::startDetached(QCoreApplication::applicationFilePath(), {}, QCoreApplication::applicationDirPath());
         qApp->quit();
     });
-    top->addWidget(text("●  " + i18n::text("系统就绪"), "badge"));
     vertical->addLayout(top);
     auto* session = new QFrame;
     session->setObjectName("card");
@@ -243,12 +288,11 @@ MainWindow::MainWindow(QString directory, TransportKind transport, QWidget* pare
     bar->setContentsMargins(14, 6, 14, 6);
     bar->addWidget(text("当前设备", "muted"));
     deviceCombo_ = new QComboBox;
-    deviceCombo_->setMinimumWidth(260);
+    deviceCombo_->setMinimumWidth(172);
+    deviceCombo_->setMinimumContentsLength(16);
+    deviceCombo_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     deviceCombo_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     bar->addWidget(deviceCombo_, 1);
-    connection_ = text("未连接", "muted");
-    connection_->setObjectName("connectionStatus");
-    bar->addWidget(connection_);
     connectButton_ = action("连接设备", "primary");
     bar->addWidget(connectButton_);
     auto* reset = action("复位");
@@ -281,7 +325,7 @@ MainWindow::MainWindow(QString directory, TransportKind transport, QWidget* pare
     // 大型曲线和表单不能把固定的顶部栏挤出窗口；需要更多空间的页面自行滚动。
     pages_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
     pages_->setMinimumHeight(0);
-    PageContext c{&device_, &motionRecorder_, &temperatureRecorder_, &identity_, [this] { selectPage(1); }};
+    PageContext c{&device_, &motionRecorder_, &temperatureRecorder_, &identity_, [this] { selectPage(motionPage); }};
     pages_->addWidget(createIdentityPage(c));
     pages_->addWidget(createMotionPage(c));
     pages_->addWidget(createCalibrationPage(c));
@@ -449,7 +493,7 @@ MainWindow::MainWindow(QString directory, TransportKind transport, QWidget* pare
     });
     connect(&registry_, &DeviceRegistry::errorOccurred, this, &MainWindow::log);
     loadProfiles();
-    selectPage(1);
+    selectPage(motionPage);
     updateState();
     log("关节调试系统已启动");
 }
@@ -492,12 +536,19 @@ void MainWindow::applyBackgroundTheme(const QColor& requestedColor) {
     qApp->setStyleSheet(studio::ui::styleSheet(color));
     for (auto* plot : findChildren<PlotWidget*>())
         plot->refreshTheme();
-    if (auto* logo = findChild<QLabel*>("brandingLogo")) {
-        const QPixmap pixmap(ThemeColors(color).light ? ":/resources/branding/deep-robotics-light.svg"
-                                                     : ":/resources/branding/deep-robotics.svg");
-        logo->setPixmap(pixmap.scaled(184, 76, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    }
+    refreshSidebarArtwork();
     updateNativeThemeChecks();
+}
+
+void MainWindow::refreshSidebarArtwork() {
+    const ThemeColors colors;
+    for (int i = 0; i < navigation_.size(); ++i)
+        navigation_[i]->setIcon(navigationIcon(workspacePages[i], colors));
+    if (auto* logo = findChild<QLabel*>("brandingLogo")) {
+        const QPixmap pixmap(colors.light ? ":/resources/branding/deep-robotics-light.svg"
+                                         : ":/resources/branding/deep-robotics.svg");
+        logo->setPixmap(pixmap.scaled(logo->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    }
 }
 
 void MainWindow::showReleaseNotes() {
@@ -567,7 +618,10 @@ void MainWindow::installNativeSystemMenu() {
                     menuText(notesAction->text())) &&
         InsertMenuW(systemMenu, 2, MF_BYPOSITION | MF_POPUP,
                     reinterpret_cast<UINT_PTR>(themeMenu), menuText(i18n::text("背景颜色"))) &&
-        InsertMenuW(systemMenu, 3, MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
+        InsertMenuW(systemMenu, 3, MF_BYPOSITION | MF_STRING |
+                                   (navigation_[barcodePage]->isHidden() ? MF_UNCHECKED : MF_CHECKED),
+                    NativeMenuBarcodePage, menuText(i18n::text("显示条形码扫描页"))) &&
+        InsertMenuW(systemMenu, 4, MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);
     if (!systemMenuReady) {
         GetSystemMenu(windowHandle, TRUE);
         return;
@@ -618,6 +672,7 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
         const UINT command = UINT(nativeMessage->wParam & 0xffffu);
         const char* actionName = nullptr;
         switch (command) {
+        case NativeMenuBarcodePage: actionName = "showBarcodePage"; break;
         case NativeMenuReleaseNotes: actionName = "releaseNotesAction"; break;
         case NativeMenuDefaultTheme: actionName = "backgroundDefaultAction"; break;
         case NativeMenuLightTheme: actionName = "backgroundLightAction"; break;
@@ -645,13 +700,13 @@ MainWindow::~MainWindow() {
     device_.disconnectDevice();
 }
 void MainWindow::selectPage(int i) {
-    if (i < 0 || i >= pages_->count())
+    if (i < 0 || i >= pages_->count() || navigation_[i]->isHidden())
         return;
     pages_->setCurrentIndex(i);
-    title_->setText(i18n::text(titles[i]));
+    title_->setText(i18n::text(workspacePages[i].title));
     for (int n = 0; n < navigation_.size(); ++n)
         navigation_[n]->setChecked(n == i);
-    if (i == 0) {
+    if (i == barcodePage) {
         QTimer::singleShot(0, this, [this] {
             const char* target = identity_.deviceId.trimmed().isEmpty() ? "barcodeDeviceId" : "barcodeSerial";
             if (auto* input = findChild<QLineEdit*>(target)) {
@@ -673,8 +728,6 @@ void MainWindow::log(QString message) {
         logFlushTimer_.start();
 }
 void MainWindow::updateState() {
-    QString status;
-    QString color;
     QString tooltip;
     QString identityState;
     QString identityText;
@@ -686,39 +739,31 @@ void MainWindow::updateState() {
                                  .arg(session.address.motor);
     switch (device_.connectionState()) {
     case AsyncDeviceService::ConnectionState::Disconnected:
-        status = "● 未连接";
-        color = "muted";
         tooltip = "尚未建立设备通信";
         identityState = "disconnected";
         identityText = "● 未连接";
         break;
     case AsyncDeviceService::ConnectionState::Connecting:
-        status = "● 正在建立通信…";
-        color = "warning";
         tooltip = "等待设备返回合法版本应答";
         identityState = "connecting";
-        identityText = i18n::text("● 连接中") + " · " + sessionText;
+        identityText = i18n::text("● 连接中");
         break;
     case AsyncDeviceService::ConnectionState::Connected:
-        status = device_.enabled() ? "● 通信正常 / 已使能" : "● 通信正常 / 已失能";
-        color = "success";
         tooltip = "已收到设备的合法版本应答";
         identityState = "connected";
-        identityText = i18n::text("● 已连接") + " · " + sessionText;
+        identityText = i18n::text(device_.enabled() ? "● 通信正常 / 已使能" : "● 通信正常 / 已失能");
         break;
     case AsyncDeviceService::ConnectionState::Failed:
-        status = "● 通信失败";
-        color = "danger";
         tooltip = "未收到设备应答，请检查 IP、网卡和设备供电";
         identityState = "failed";
-        identityText = i18n::text("● 连接失败") + " · " + sessionText;
+        identityText = i18n::text("● 连接失败");
         break;
     }
-    connection_->setText(i18n::text(status));
-    widgets::setStatusTone(connection_, color.toUtf8().constData());
-    connection_->setToolTip(i18n::text(tooltip));
+    if (device_.connected())
+        identityText += QStringLiteral(" · %1 Mbps").arg(session.dataBitrate / 1000000);
     connectionIdentity_->setText(i18n::text(identityText));
-    connectionIdentity_->setToolTip(i18n::text(tooltip));
+    connectionIdentity_->setToolTip(device_.connectionState() == AsyncDeviceService::ConnectionState::Disconnected
+                                        ? i18n::text(tooltip) : sessionText + "\n" + i18n::text(tooltip));
     connectionIdentity_->setProperty("connectionState", identityState);
     connectionIdentity_->style()->unpolish(connectionIdentity_);
     connectionIdentity_->style()->polish(connectionIdentity_);
@@ -751,7 +796,7 @@ void MainWindow::resetStatusWordDisplay(bool connected, bool cleared) {
     statusWordPanel_->setProperty("statusState", connected ? "waiting" : "disconnected");
     const auto state = !connected ? i18n::text("尚未连接设备")
                                   : cleared ? i18n::text("显示已清除，等待新应答")
-                                            : i18n::text("等待真实应答或设备主动上报");
+                                            : i18n::text("等待设备上报");
     const auto value = QStringLiteral("STATUSWORD · ") + state;
     statusWordValue_->setText(value);
     statusWordValue_->setToolTip(value);
@@ -998,11 +1043,13 @@ void MainWindow::startLoopbackDemo() {
 void MainWindow::capturePages(const QString& directory) {
     QDir().mkpath(directory);
     for (int i = 0; i < pages_->count(); ++i) {
+        if (navigation_[i]->isHidden())
+            continue;
         selectPage(i);
         QApplication::processEvents();
         grab().save(directory + QString("/page-%1.png").arg(i + 1));
     }
-    selectPage(1);
+    selectPage(motionPage);
 }
 bool MainWindow::captureDeviceDialog(const QString& path) {
     manageDevices();
@@ -1095,7 +1142,7 @@ bool MainWindow::captureAuxiliaryDialogs(const QString& directory) {
     storageDialog();
     const bool storageSaved = saveAndClose(i18n::text("数据存储"), "storage.png");
 
-    selectPage(1);
+    selectPage(motionPage);
     QApplication::processEvents();
     auto* follow = findChild<QPushButton*>("curveFollowButton");
     bool curveSaved = false;

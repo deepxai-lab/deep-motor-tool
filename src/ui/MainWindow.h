@@ -38,6 +38,7 @@ class MainWindow final : public QMainWindow {
     void createAppearanceActions();
     void installNativeSystemMenu();
     void updateNativeThemeChecks();
+    void refreshSidebarArtwork();
     void applyBackgroundTheme(const QColor& color);
     void showReleaseNotes();
     void manageDevices();
@@ -56,7 +57,7 @@ class MainWindow final : public QMainWindow {
     DeviceRegistry registry_;
     QComboBox* deviceCombo_ = nullptr;
     QStackedWidget* pages_ = nullptr;
-    QLabel *title_ = nullptr, *connection_ = nullptr, *connectionIdentity_ = nullptr,
+    QLabel *title_ = nullptr, *connectionIdentity_ = nullptr,
            *refreshRate_ = nullptr, *version_ = nullptr, *operation_ = nullptr,
            *statusWordValue_ = nullptr,
            *statusWordTime_ = nullptr;

@@ -50,7 +50,7 @@ inline QColor readableColor(const QColor& preferred, const QColor& surface, doub
 
 // 各区域使用独立的语义颜色，主题切换时背景、文字、状态和曲线一起更新。
 struct ThemeColors {
-    QColor window, sidebar, card, input, plot, button, hover, pressed, border;
+    QColor window, sidebar, card, input, plot, button, hover, pressed, border, panelBorder;
     QColor text, muted, disabled, accent, accentFill, onAccent, selection, onSelection;
     QColor success, successSurface, warning, warningSurface, danger, dangerSurface;
     QColor activeSurface, grid, actual, target;
@@ -72,6 +72,7 @@ struct ThemeColors {
         muted = readableColor(muted, card);
         disabled = blendColor(card, text, 0.48);
         border = blendColor(card, text, light ? 0.27 : 0.23);
+        panelBorder = blendColor(card, text, light ? 0.16 : 0.12);
         button = blendColor(card, text, light ? 0.045 : 0.06);
         hover = blendColor(card, text, light ? 0.09 : 0.12);
         pressed = blendColor(card, text, 0.16);

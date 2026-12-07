@@ -20,8 +20,7 @@ QWidget* createInspectionPage(PageContext c) {
     left->setContentsMargins(0, 0, 0, 0);
     left->setSpacing(12);
     QVBoxLayout* ranges;
-    left->addWidget(card("01   测试阈值", ranges));
-    ranges->addWidget(label("将校准、线性度与运动误差检查组合为一次可追溯测试。", "muted"));
+    left->addWidget(card("测试阈值", ranges));
     auto* form = new QFormLayout;
     form->setSpacing(16);
     std::array<QLineEdit*, 4> values{};
@@ -43,12 +42,12 @@ QWidget* createInspectionPage(PageContext c) {
     stop->setObjectName("inspectionStop");
     ranges->addWidget(row({start, stop}));
     QVBoxLayout* process;
-    left->addWidget(card("02   测试状态", process));
+    left->addWidget(card("测试状态", process));
     auto* state = label("未知状态", "section");
     state->setObjectName("inspectionState");
     process->addWidget(state);
     QVBoxLayout* statusWordBox;
-    left->addWidget(card("03   STATUSWORD", statusWordBox));
+    left->addWidget(card("STATUSWORD", statusWordBox));
     auto* statusWord = label("未知状态", "section");
     statusWord->setObjectName("inspectionStatusWord");
     statusWordBox->addWidget(statusWord);
@@ -60,10 +59,10 @@ QWidget* createInspectionPage(PageContext c) {
     leftScroll->setWidget(leftWidget);
     split->addWidget(leftScroll);
     QVBoxLayout* feedback;
-    split->addWidget(card("04   测试反馈数据", feedback));
+    split->addWidget(card("测试反馈数据", feedback));
     split->setStretchFactor(0, 1);
     split->setStretchFactor(1, 1);
-    auto* elapsed = label("测试用时  00:00:00", "section");
+    auto* elapsed = label(i18n::text("测试用时  %1:%2:%3").arg("00", "00", "00"), "section");
     elapsed->setObjectName("inspectionElapsed");
     elapsed->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     feedback->addWidget(elapsed, 0, Qt::AlignRight);

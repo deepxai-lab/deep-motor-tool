@@ -71,6 +71,7 @@ class InteractivePlot final : public QCustomPlot {
 
 PlotWidget::PlotWidget(QString title, QString unit, QWidget* parent) : QWidget(parent) {
     setObjectName("plotCard");
+    setAttribute(Qt::WA_StyledBackground);
     // 三张运动曲线须适配 1100×700 窗口，并在大窗口中利用额外高度。
     setMinimumSize(300, 135);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
@@ -84,12 +85,18 @@ PlotWidget::PlotWidget(QString title, QString unit, QWidget* parent) : QWidget(p
     pauseBadge_ = new QLabel(i18n::text("显示已暂停"));
     pauseBadge_->setObjectName("plotPaused");
     pauseBadge_->hide();
-    auto* help = new QLabel(i18n::text("左键平移 · 滚轮 XY 缩放 · 右键框选 XY · 双击恢复实时"));
-    help->setObjectName("plotHelp");
+    heading->setToolTip(i18n::text("左键平移 · 滚轮 XY 缩放 · 右键框选 XY · 双击恢复实时"));
     header->addWidget(heading);
     header->addStretch();
     header->addWidget(pauseBadge_);
-    header->addWidget(help);
+    feedbackKey_ = new QLabel(i18n::text("反馈"));
+    targetKey_ = new QLabel(i18n::text("目标"));
+    feedbackKey_->setObjectName("plotKey");
+    targetKey_->setObjectName("plotKey");
+    targetKey_->hide();
+    header->setSpacing(12);
+    header->addWidget(feedbackKey_);
+    header->addWidget(targetKey_);
     outer->addLayout(header);
 
     auto* interactivePlot = new InteractivePlot;
@@ -111,13 +118,12 @@ PlotWidget::PlotWidget(QString title, QString unit, QWidget* parent) : QWidget(p
     actual_->setPen(QPen(QColor("#49dbbd"), 1.7));
     target_->setPen(QPen(QColor("#719dff"), 1.6, Qt::DashLine));
     target_->setVisible(false);
-    target_->removeFromLegend();
     plot_->xAxis->setLabel(i18n::text("时间 / s"));
     plot_->yAxis->setLabel(i18n::text(unit));
     plot_->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     plot_->axisRect()->setRangeDrag(Qt::Horizontal | Qt::Vertical);
     plot_->axisRect()->setRangeZoom(Qt::Horizontal | Qt::Vertical);
-    plot_->legend->setVisible(true);
+    plot_->legend->setVisible(false);
     applyTheme();
     plot_->xAxis->setRange(0, window_);
     plot_->yAxis->setRange(-1, 1);
@@ -159,11 +165,13 @@ void PlotWidget::applyTheme() {
     // 固定左边距，避免 Y 轴刻度位数变化时三张图的 X 轴错位。
     plot_->axisRect()->setAutoMargins(QCP::msTop | QCP::msRight | QCP::msBottom);
     plot_->axisRect()->setMargins(QMargins(80, 0, 0, 0));
-    plot_->legend->setBrush(colors.card);
-    plot_->legend->setBorderPen(Qt::NoPen);
-    plot_->legend->setTextColor(colors.text);
-    plot_->legend->setFont(QFont("Microsoft YaHei UI", 8));
-    plot_->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignTop | Qt::AlignRight);
+    // 图例置于标题行，避免覆盖曲线。线型和散点标记与对应序列一致。
+    auto setKey = [&](QLabel* key, const QCPGraph* graph, const QString& mark) {
+        key->setText(QStringLiteral("<span style='color:%1'>%2</span>&nbsp; %3")
+                         .arg(graph->pen().color().name(), mark, graph->name().toHtmlEscaped()));
+    };
+    setKey(feedbackKey_, actual_, actual_->lineStyle() == QCPGraph::lsNone ? "○" : "━━");
+    setKey(targetKey_, target_, "┄┄");
     plot_->selectionRect()->setPen(QPen(colors.accent, 1, Qt::DashLine));
     QColor selection = colors.accent;
     selection.setAlpha(35);
@@ -187,7 +195,7 @@ void PlotWidget::append(double x, double y, double target, bool showTarget) {
         showTargetGraph();
     } else if (showTarget_) {
         target_->data()->clear();
-        target_->removeFromLegend();
+        targetKey_->hide();
         target_->setVisible(false);
         showTarget_ = false;
     }
@@ -230,7 +238,7 @@ void PlotWidget::breakSeries() {
 
 void PlotWidget::showTargetGraph() {
     if (!showTarget_) {
-        target_->addToLegend();
+        targetKey_->show();
         target_->setVisible(true);
         showTarget_ = true;
     }
@@ -330,6 +338,7 @@ void PlotWidget::setScatterOnly(bool enabled) {
     actual_->setLineStyle(enabled ? QCPGraph::lsNone : QCPGraph::lsLine);
     actual_->setScatterStyle(enabled ? QCPScatterStyle(QCPScatterStyle::ssCircle, 3)
                                      : QCPScatterStyle::ssNone);
+    applyTheme();
     dirty_ = true;
 }
 

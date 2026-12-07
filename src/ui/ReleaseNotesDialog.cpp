@@ -52,7 +52,6 @@ QDialog* createReleaseNotesDialog(QWidget* parent) {
     currentLayout->setSpacing(10);
     currentLayout->addWidget(label(i18n::text("当前运行版本"), "releaseSubtitle"));
     currentLayout->addWidget(label(currentVersion, "releaseVersion"));
-    currentLayout->addWidget(label(i18n::text("发布前完善"), "releaseSubtitle"));
     sections->addWidget(current);
 
     // 更新内容只来自随安装包提供的 CHANGELOG，界面不另维护一份历史。

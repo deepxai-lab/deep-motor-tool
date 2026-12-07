@@ -41,7 +41,7 @@ class PlotWidget final : public QWidget {
     void scheduleReplot();
     QCustomPlot* plot_ = nullptr;
     QCPGraph *actual_ = nullptr, *target_ = nullptr;
-    QLabel* pauseBadge_ = nullptr;
+    QLabel *pauseBadge_ = nullptr, *feedbackKey_ = nullptr, *targetKey_ = nullptr;
     QTimer repaintTimer_;
     double window_ = 30, trailingSeconds_ = 3, rollingLowerYMargin_ = 1,
            rollingUpperYMargin_ = 1, latestX_ = 0;

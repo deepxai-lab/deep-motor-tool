@@ -176,12 +176,25 @@ int main(int argc, char** argv) {
         // 未连接时不能开放参数写入入口。
         if (parameters->isEnabled())
             return 8;
+        auto* barcode = window.findChild<QAction*>("showBarcodePage");
+        if (!barcode || barcode->isChecked())
+            return 20;
+        window.selectPage(0);
+        if (window.currentPage() != 1 || deviceId->isVisible())
+            return 21;
+        barcode->setChecked(true);
+        window.selectPage(0);
+        if (!deviceId->isVisible())
+            return 22;
         deviceId->setText("SMOKE-ID");
         serial->setText("SMOKE-SERIAL");
         confirm->click();
         if (window.currentPage() != 1)
             return 4;
         window.selectPage(0);
+        barcode->setChecked(false);
+        if (window.currentPage() != 1 || deviceId->isVisible())
+            return 23;
     }
     const int captureSize = args.indexOf("--capture-size");
     if (captureSize >= 0 && captureSize + 1 < args.size()) {

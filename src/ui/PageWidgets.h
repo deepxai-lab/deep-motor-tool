@@ -110,10 +110,13 @@ inline QFrame* liveStatus(AsyncDeviceService* d, QWidget* page) {
     auto* layout = new QVBoxLayout(panel);
     layout->setContentsMargins(14, 12, 14, 12);
     layout->setSpacing(4);
-    layout->addWidget(label("实时状态", "section"));
+    auto* header = new QHBoxLayout;
+    header->addWidget(label("实时状态", "section"));
+    header->addStretch();
     auto* time = label("--:--:--", "statusTime");
+    header->addWidget(time);
+    layout->addLayout(header);
     auto* status = label("等待连接设备", "liveStatus");
-    layout->addWidget(time);
     layout->addWidget(status);
 
     const auto show = [=](const QString& text) {
