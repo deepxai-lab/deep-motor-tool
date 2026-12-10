@@ -4,8 +4,6 @@
 #include <QSettings>
 #include <QTabWidget>
 #include <QTimer>
-#include <memory>
-#include <optional>
 
 namespace studio::ui {
 using namespace widgets;
@@ -285,80 +283,50 @@ QWidget* createMotionPage(PageContext c) {
     phaseGrid->addWidget(label("电气角度偏置 / rad", "muted"), 1, 0);
     phaseGrid->addWidget(electricalOffset, 1, 1);
     phaseBox->addLayout(phaseGrid);
-    auto* startPhase = button("开始发送", "primary");
-    startPhase->setObjectName("startPhaseAngleQuery");
-    auto* stopPhase = button("停止发送");
-    stopPhase->setObjectName("stopPhaseAngleQuery");
-    phaseBox->addWidget(row({startPhase, stopPhase}));
-    auto* phaseStatus = label("未开始", "badge");
+    auto* queryPhase = button("获取一次", "primary");
+    queryPhase->setObjectName("queryPhaseAngle");
+    auto* phaseStatus = label("尚未获取", "badge");
     phaseStatus->setObjectName("phaseAngleStatus");
+    phaseBox->addWidget(queryPhase);
     phaseBox->addWidget(phaseStatus);
 
-    auto latestPhase = std::make_shared<std::optional<PhaseAngleData>>();
-    auto* phaseDisplayTimer = new QTimer(page);
-    phaseDisplayTimer->setSingleShot(true);
-    phaseDisplayTimer->setInterval(20);
-    QObject::connect(phaseDisplayTimer, &QTimer::timeout, page, [=] {
-        if (!*latestPhase)
-            return;
-        const auto data = **latestPhase;
+    auto* phaseReplyTimeout = new QTimer(page);
+    phaseReplyTimeout->setSingleShot(true);
+    phaseReplyTimeout->setInterval(1500);
+    const auto refreshPhaseButton = [=] {
+        queryPhase->setEnabled(c.device->connected() && !c.device->busy() && !phaseReplyTimeout->isActive());
+    };
+    QObject::connect(queryPhase, &QPushButton::clicked, page, [=] {
+        phaseStatus->setText(i18n::text("命令已发送，等待设备应答…"));
+        phaseReplyTimeout->start();
+        refreshPhaseButton();
+        c.device->queryPhaseAngle();
+    });
+    QObject::connect(c.device, &AsyncDeviceService::phaseAngleReceived, page, [=](const PhaseAngleData& data) {
+        phaseReplyTimeout->stop();
         phaseOrder->setText(data.phaseOrder == 0
                                 ? i18n::text("UVW正向")
                                 : data.phaseOrder == 1
                                       ? i18n::text("UWV反向")
                                       : i18n::text("未知相序（%1）").arg(data.phaseOrder));
         electricalOffset->setText(QString::number(data.electricalAngleOffset, 'f', 6));
-    });
-    auto acceptPhaseReplies = std::make_shared<bool>(false);
-    auto phaseWaiting = std::make_shared<bool>(false);
-    auto* phaseReplyTimeout = new QTimer(page);
-    phaseReplyTimeout->setSingleShot(true);
-    phaseReplyTimeout->setInterval(1500);
-    QObject::connect(startPhase, &QPushButton::clicked, page, [=] {
-        *acceptPhaseReplies = true;
-        *phaseWaiting = true;
-        phaseStatus->setText(i18n::text("命令已发送，等待设备应答…"));
-        phaseReplyTimeout->start();
-        c.device->startPhaseAngleQuery();
-    });
-    QObject::connect(stopPhase, &QPushButton::clicked, page, [=] {
-        *acceptPhaseReplies = false;
-        *phaseWaiting = false;
-        phaseReplyTimeout->stop();
-        phaseStatus->setText(i18n::text("已停止"));
-        c.device->stopPhaseAngleQuery();
-    });
-    QObject::connect(c.device, &AsyncDeviceService::phaseAngleReceived, page,
-                     [=](const PhaseAngleData& data) {
-        if (!*acceptPhaseReplies)
-            return;
-        *latestPhase = data;
-        if (!phaseDisplayTimer->isActive())
-            phaseDisplayTimer->start();
-        if (*phaseWaiting) {
-            *phaseWaiting = false;
-            phaseReplyTimeout->stop();
-            phaseStatus->setText(i18n::text("已收到设备应答"));
-        }
+        phaseStatus->setText(i18n::text("已收到设备应答"));
+        refreshPhaseButton();
     });
     QObject::connect(phaseReplyTimeout, &QTimer::timeout, page, [=] {
-        if (*phaseWaiting)
-            phaseStatus->setText(i18n::text("未收到设备应答（仍在读取）"));
+        phaseStatus->setText(i18n::text("未收到设备应答"));
+        refreshPhaseButton();
     });
-    const auto refreshPhase = [=](bool) {
-        const bool active = c.device->phaseAngleQueryActive();
-        startPhase->setEnabled(c.device->connected() && !c.device->busy() && !active);
-        stopPhase->setEnabled(active);
-        if (!active) {
-            *acceptPhaseReplies = false;
-            *phaseWaiting = false;
+    QObject::connect(c.device, &AsyncDeviceService::stateChanged, page, [=] {
+        if (!c.device->connected()) {
             phaseReplyTimeout->stop();
-            phaseStatus->setText(i18n::text("已停止"));
+            phaseOrder->setText("—");
+            electricalOffset->setText("—");
+            phaseStatus->setText(i18n::text("等待连接设备"));
         }
-    };
-    QObject::connect(c.device, &AsyncDeviceService::phaseAngleQueryStateChanged, page, refreshPhase);
-    QObject::connect(c.device, &AsyncDeviceService::stateChanged, page, [=] { refreshPhase(false); });
-    refreshPhase(false);
+        refreshPhaseButton();
+    });
+    refreshPhaseButton();
 
     QVBoxLayout* counterBox;
     auto* counterCard = card("CAN FD 通讯计数", counterBox);

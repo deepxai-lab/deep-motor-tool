@@ -125,7 +125,7 @@ int main(int argc, char** argv) {
         auto* confirm = window.findChild<QPushButton*>("barcodeConfirmButton");
         auto* parameters = window.findChild<QPushButton*>("parametersButton");
         auto* autoConnect = window.findChild<QPushButton*>("autoConnectEntry");
-        auto* phaseQuery = window.findChild<QPushButton*>("startPhaseAngleQuery");
+        auto* phaseQuery = window.findChild<QPushButton*>("queryPhaseAngle");
         auto* angleErrorQuery = window.findChild<QPushButton*>("startAngleErrorQuery");
         auto* counterQuery = window.findChild<QPushButton*>("queryCanFdCounters");
         auto* statusWord = window.findChild<QLabel*>("globalStatusWordValue");

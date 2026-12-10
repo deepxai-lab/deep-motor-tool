@@ -62,7 +62,7 @@ DeviceService::DeviceService(std::unique_ptr<Transport> transport, QObject* p)
     heartbeatTimer_.setInterval(50);
     connect(&heartbeatTimer_, &QTimer::timeout, this, [this] {
         const bool businessActive = busy() || motionTimer_.isActive() || linearity_ ||
-                                    phaseAngleTimer_.isActive() || angleErrorTimer_.isActive();
+                                    angleErrorTimer_.isActive();
         if (businessActive)
             return;
         send(Command::Version);
@@ -75,7 +75,7 @@ DeviceService::DeviceService(std::unique_ptr<Transport> transport, QObject* p)
         // 已部署上位机不会因业务命令缺少应答就判定通信断开。
         // 只有独立业务循环停止后，才恢复空闲版本看门狗。
         const bool businessActive = busy() || motionTimer_.isActive() || linearity_ ||
-                                    phaseAngleTimer_.isActive() || angleErrorTimer_.isActive();
+                                    angleErrorTimer_.isActive();
         if (businessActive || awaitingPostInspectionHeartbeat_) {
             responseWatchdog_.start();
             return;
@@ -138,13 +138,7 @@ DeviceService::DeviceService(std::unique_ptr<Transport> transport, QObject* p)
     encoderTimer_.setTimerType(Qt::PreciseTimer);
     encoderTimer_.setInterval(2);
     connect(&encoderTimer_, &QTimer::timeout, this, [this] { send(Command::Encoder); });
-    const auto queryRates = HostConfiguration::periodicQueryRates();
-    phaseAngleQueryHz_ = queryRates.phaseAngleHz;
-    angleErrorQueryHz_ = queryRates.angleErrorHz;
-    phaseAngleTimer_.setTimerType(Qt::PreciseTimer);
-    phaseAngleTimer_.setInterval(qMax(1, qRound(1000.0 / phaseAngleQueryHz_)));
-    connect(&phaseAngleTimer_, &QTimer::timeout, this,
-            [this] { send(Command::GetPhaseAngle); });
+    angleErrorQueryHz_ = HostConfiguration::angleErrorQueryHz();
     angleErrorTimer_.setTimerType(Qt::PreciseTimer);
     angleErrorTimer_.setInterval(qMax(1, qRound(1000.0 / angleErrorQueryHz_)));
     connect(&angleErrorTimer_, &QTimer::timeout, this,
@@ -204,7 +198,6 @@ void DeviceService::disconnectDevice() {
     bestEffortSafeShutdown();
     const bool motionWasActive = motionTimer_.isActive();
     const bool linearityWasActive = linearity_;
-    const bool phaseAngleWasActive = phaseAngleTimer_.isActive();
     const bool angleErrorWasActive = angleErrorTimer_.isActive();
     handshakeTimer_.stop();
     handshakeQueryTimer_.stop();
@@ -212,7 +205,6 @@ void DeviceService::disconnectDevice() {
     responseWatchdog_.stop();
     motionTimer_.stop();
     encoderTimer_.stop();
-    phaseAngleTimer_.stop();
     angleErrorTimer_.stop();
     pollTimer_.stop();
     inspectionStartTimer_.stop();
@@ -248,8 +240,6 @@ void DeviceService::disconnectDevice() {
         emit motionStateChanged(false);
     if (linearityWasActive)
         emit linearityStateChanged(false);
-    if (phaseAngleWasActive)
-        emit phaseAngleQueryStateChanged(false);
     if (angleErrorWasActive)
         emit angleErrorQueryStateChanged(false);
     emit versionChanged("—");
@@ -265,11 +255,9 @@ void DeviceService::failConnection(QString reason) {
     responseWatchdog_.stop();
     const bool motionWasActive = motionTimer_.isActive();
     const bool linearityWasActive = linearity_;
-    const bool phaseAngleWasActive = phaseAngleTimer_.isActive();
     const bool angleErrorWasActive = angleErrorTimer_.isActive();
     motionTimer_.stop();
     encoderTimer_.stop();
-    phaseAngleTimer_.stop();
     angleErrorTimer_.stop();
     pollTimer_.stop();
     inspectionStartTimer_.stop();
@@ -308,8 +296,6 @@ void DeviceService::failConnection(QString reason) {
         emit motionStateChanged(false);
     if (linearityWasActive)
         emit linearityStateChanged(false);
-    if (phaseAngleWasActive)
-        emit phaseAngleQueryStateChanged(false);
     if (angleErrorWasActive)
         emit angleErrorQueryStateChanged(false);
     emit message(std::move(reason));
@@ -513,26 +499,13 @@ void DeviceService::stopLinearity() {
     emit linearityStateChanged(false);
     emit message("线性度检查停止");
 }
-void DeviceService::startPhaseAngleQuery() {
+void DeviceService::queryPhaseAngle() {
     if (!connected()) {
-        emit message("请先连接设备");
+        emit message(QStringLiteral("请先连接设备"));
         return;
     }
-    if (phaseAngleTimer_.isActive())
-        return;
     phaseAngleAwaitingResponse_ = true;
-    phaseAngleTimer_.start();
-    emit phaseAngleQueryStateChanged(true);
     send(Command::GetPhaseAngle);
-    emit message("UVW 相位与电角度读取已启动");
-}
-void DeviceService::stopPhaseAngleQuery() {
-    if (!phaseAngleTimer_.isActive())
-        return;
-    phaseAngleTimer_.stop();
-    phaseAngleAwaitingResponse_ = false;
-    emit phaseAngleQueryStateChanged(false);
-    emit message("UVW 相位与电角度读取已停止");
 }
 void DeviceService::startAngleErrorQuery() {
     if (!connected()) {
@@ -995,14 +968,12 @@ void DeviceService::receive(const CanFrame& f) {
             emit encoderPoint(clock_.nsecsElapsed() / 1.0e9, Codec::readFloat(p, 0));
         break;
     case Command::GetPhaseAngle:
-        if (phaseAngleTimer_.isActive() && p.size() >= 8) {
+        if (phaseAngleAwaitingResponse_ && p.size() >= 8) {
             const PhaseAngleData data{Codec::readI32(p, 0), Codec::readFloat(p, 4)};
             if (std::isfinite(data.electricalAngleOffset)) {
+                phaseAngleAwaitingResponse_ = false;
                 emit phaseAngleReceived(data);
-                if (phaseAngleAwaitingResponse_) {
-                    phaseAngleAwaitingResponse_ = false;
-                    emit message(QStringLiteral("UVW相位与电角度已收到设备应答"));
-                }
+                emit message(QStringLiteral("UVW相位与电角度已收到设备应答"));
             }
         }
         break;

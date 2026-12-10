@@ -25,9 +25,7 @@ class AsyncDeviceService final : public QObject {
     bool enabled() const { return enabled_; }
     bool motionActive() const { return motionActive_; }
     bool linearityActive() const { return linearityActive_; }
-    bool phaseAngleQueryActive() const { return phaseAngleQueryActive_; }
     bool angleErrorQueryActive() const { return angleErrorQueryActive_; }
-    int phaseAngleQueryHz() const { return phaseAngleQueryHz_; }
     int angleErrorQueryHz() const { return angleErrorQueryHz_; }
     bool busy() const { return operation_ != DeviceOperation::None; }
     DeviceOperation operation() const { return operation_; }
@@ -46,8 +44,7 @@ class AsyncDeviceService final : public QObject {
     void resetMotionTimeline();
     void startLinearity();
     void stopLinearity();
-    void startPhaseAngleQuery();
-    void stopPhaseAngleQuery();
+    void queryPhaseAngle();
     void startAngleErrorQuery();
     void stopAngleErrorQuery();
     void queryCanFdCounters();
@@ -72,7 +69,6 @@ class AsyncDeviceService final : public QObject {
     void encoderPoint(double time, double value);
     void linearityStateChanged(bool active);
     void phaseAngleReceived(studio::PhaseAngleData data);
-    void phaseAngleQueryStateChanged(bool active);
     void angleErrorReceived(studio::AngleErrorData data);
     void angleErrorQueryStateChanged(bool active);
     void canFdCountersReceived(studio::CanFdCounters counters);
@@ -108,9 +104,7 @@ class AsyncDeviceService final : public QObject {
     bool enabled_ = false;
     bool motionActive_ = false;
     bool linearityActive_ = false;
-    bool phaseAngleQueryActive_ = false;
     bool angleErrorQueryActive_ = false;
-    int phaseAngleQueryHz_ = 100;
     int angleErrorQueryHz_ = 100;
     DeviceOperation operation_ = DeviceOperation::None;
     DeviceAddress address_;

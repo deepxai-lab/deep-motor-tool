@@ -16,7 +16,6 @@ AsyncDeviceService::AsyncDeviceService(TransportKind kind, QObject* parent)
         worker_ = new DeviceService(TransportFactory::create(kind), host_);
         wireWorker();
     }, Qt::BlockingQueuedConnection);
-    phaseAngleQueryHz_ = worker_->phaseAngleQueryHz();
     angleErrorQueryHz_ = worker_->angleErrorQueryHz();
 }
 
@@ -74,10 +73,6 @@ void AsyncDeviceService::wireWorker() {
     connect(worker_, &DeviceService::linearityStateChanged, this, [this](bool active) {
         linearityActive_ = active;
         emit linearityStateChanged(active);
-    }, Qt::QueuedConnection);
-    connect(worker_, &DeviceService::phaseAngleQueryStateChanged, this, [this](bool active) {
-        phaseAngleQueryActive_ = active;
-        emit phaseAngleQueryStateChanged(active);
     }, Qt::QueuedConnection);
     connect(worker_, &DeviceService::angleErrorQueryStateChanged, this, [this](bool active) {
         angleErrorQueryActive_ = active;
@@ -157,11 +152,8 @@ void AsyncDeviceService::startLinearity() {
 void AsyncDeviceService::stopLinearity() {
     post([](DeviceService* service) { service->stopLinearity(); });
 }
-void AsyncDeviceService::startPhaseAngleQuery() {
-    post([](DeviceService* service) { service->startPhaseAngleQuery(); });
-}
-void AsyncDeviceService::stopPhaseAngleQuery() {
-    post([](DeviceService* service) { service->stopPhaseAngleQuery(); });
+void AsyncDeviceService::queryPhaseAngle() {
+    post([](DeviceService* service) { service->queryPhaseAngle(); });
 }
 void AsyncDeviceService::startAngleErrorQuery() {
     post([](DeviceService* service) { service->startAngleErrorQuery(); });

@@ -24,9 +24,7 @@ class DeviceService final : public QObject {
     bool enabled() const { return enabled_; }
     bool motionActive() const { return motionTimer_.isActive(); }
     bool linearityActive() const { return linearity_; }
-    bool phaseAngleQueryActive() const { return phaseAngleTimer_.isActive(); }
     bool angleErrorQueryActive() const { return angleErrorTimer_.isActive(); }
-    int phaseAngleQueryHz() const { return phaseAngleQueryHz_; }
     int angleErrorQueryHz() const { return angleErrorQueryHz_; }
     bool busy() const { return operation_ != DeviceOperation::None; }
     DeviceOperation operation() const { return operation_; }
@@ -45,8 +43,7 @@ class DeviceService final : public QObject {
     void resetMotionTimeline();
     void startLinearity();
     void stopLinearity();
-    void startPhaseAngleQuery();
-    void stopPhaseAngleQuery();
+    void queryPhaseAngle();
     void startAngleErrorQuery();
     void stopAngleErrorQuery();
     void queryCanFdCounters();
@@ -79,7 +76,6 @@ class DeviceService final : public QObject {
     void encoderPoint(double time, double value);
     void linearityStateChanged(bool active);
     void phaseAngleReceived(studio::PhaseAngleData data);
-    void phaseAngleQueryStateChanged(bool active);
     void angleErrorReceived(studio::AngleErrorData data);
     void angleErrorQueryStateChanged(bool active);
     void canFdCountersReceived(studio::CanFdCounters counters);
@@ -132,7 +128,7 @@ class DeviceService final : public QObject {
     DeviceAddress address_;
     DeviceSession session_;
     QElapsedTimer clock_;
-    QTimer motionTimer_, encoderTimer_, phaseAngleTimer_, angleErrorTimer_, pollTimer_,
+    QTimer motionTimer_, encoderTimer_, angleErrorTimer_, pollTimer_,
         inspectionStartTimer_, inspectionStatusTimer_, parameterTimer_, parameterResponseTimer_, firmwareTimer_,
         firmwareTimeoutTimer_, firmwarePostBootTimer_, handshakeTimer_, handshakeQueryTimer_, heartbeatTimer_,
         responseWatchdog_, refreshRateTimer_;
@@ -148,7 +144,7 @@ class DeviceService final : public QObject {
     CalibrationTarget calibrationTarget_ = CalibrationTarget::None;
     bool phaseAngleAwaitingResponse_ = false, angleErrorAwaitingResponse_ = false,
          canFdCountersAwaitingResponse_ = false;
-    int phaseAngleQueryHz_ = 100, angleErrorQueryHz_ = 100;
+    int angleErrorQueryHz_ = 100;
     int motionResponsesSinceRateTick_ = 0;
     DeviceOperation operation_ = DeviceOperation::None;
     int inspectionStep_ = 0;

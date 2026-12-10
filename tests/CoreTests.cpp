@@ -74,19 +74,16 @@ class ScriptedTransport final : public Transport {
 class CoreTests : public QObject {
     Q_OBJECT
   private slots:
-    void periodicQueryRatesComeFromIniFile() {
+    void angleErrorQueryRateComesFromIniFile() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const auto path = dir.filePath("config.ini");
         QSettings settings(path, QSettings::IniFormat);
-        settings.setValue("periodic_queries/uvw_phase_angle_hz", 80);
         settings.setValue("periodic_queries/angle_error_hz", 125);
         settings.sync();
         QCOMPARE(settings.status(), QSettings::NoError);
 
-        const auto rates = HostConfiguration::periodicQueryRates(path);
-        QCOMPARE(rates.phaseAngleHz, 80);
-        QCOMPARE(rates.angleErrorHz, 125);
+        QCOMPARE(HostConfiguration::angleErrorQueryHz(path), 125);
     }
 
     void commandGoldenVector() {
@@ -856,10 +853,7 @@ class CoreTests : public QObject {
         service.stopLinearity();
         verifyResumed();
 
-        service.startPhaseAngleQuery();
-        QVERIFY(service.phaseAngleQueryActive());
-        verifyPaused();
-        service.stopPhaseAngleQuery();
+        service.queryPhaseAngle();
         verifyResumed();
 
         service.startAngleErrorQuery();
@@ -1128,23 +1122,27 @@ class CoreTests : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(d.connected(), 1000);
 
         QSignalSpy phaseData(&d, &DeviceService::phaseAngleReceived);
-        QSignalSpy phaseState(&d, &DeviceService::phaseAngleQueryStateChanged);
-        d.startPhaseAngleQuery();
-        QVERIFY(d.phaseAngleQueryActive());
-        QVERIFY(!phaseState.isEmpty() && phaseState.last().at(0).toBool());
-        QTRY_VERIFY_WITH_TIMEOUT(std::any_of(scripted->sent().cbegin(), scripted->sent().cend(),
-                                             [](const CanFrame& frame) {
-            return frame.command == code(Command::GetPhaseAngle) && frame.payload.isEmpty();
-        }), 100);
+        const auto phaseRequests = [&] {
+            return std::count_if(scripted->sent().cbegin(), scripted->sent().cend(), [](const CanFrame& frame) {
+                return frame.command == code(Command::GetPhaseAngle);
+            });
+        };
+        QCOMPARE(phaseRequests(), 0);
+        d.queryPhaseAngle();
+        QCOMPARE(phaseRequests(), 1);
+        QVERIFY(scripted->sent().last().payload.isEmpty());
+        QTest::qWait(120);
+        QCOMPARE(phaseRequests(), 1);
         scripted->deliver(Command::GetPhaseAngle,
                           LegacyCanFdCodec::u32(1) + LegacyCanFdCodec::floats({-0.25f}));
         QTRY_COMPARE_WITH_TIMEOUT(phaseData.count(), 1, 100);
         const auto phase = qvariant_cast<PhaseAngleData>(phaseData.first().at(0));
         QCOMPARE(phase.phaseOrder, qint32(1));
         QCOMPARE(phase.electricalAngleOffset, -0.25f);
-        d.stopPhaseAngleQuery();
-        QVERIFY(!d.phaseAngleQueryActive());
-        QVERIFY(!phaseState.last().at(0).toBool());
+        QTest::qWait(120);
+        QCOMPARE(phaseRequests(), 1);
+        d.queryPhaseAngle();
+        QCOMPARE(phaseRequests(), 2);
 
         QSignalSpy angleData(&d, &DeviceService::angleErrorReceived);
         QSignalSpy angleState(&d, &DeviceService::angleErrorQueryStateChanged);
@@ -1272,7 +1270,7 @@ class CoreTests : public QObject {
             });
         };
         const int beforeStart = phaseCount();
-        d.startPhaseAngleQuery();
+        d.queryPhaseAngle();
         QCOMPARE(phaseCount(), beforeStart + 1);
 
         const auto motionCount = [&] {
@@ -1287,7 +1285,7 @@ class CoreTests : public QObject {
         QElapsedTimer elapsed;
         elapsed.start();
         QTRY_VERIFY_WITH_TIMEOUT(motionCount() >= motionBeforeWait + 5, 500);
-        QTRY_VERIFY_WITH_TIMEOUT(phaseCount() > beforeStart + 1, 500);
+        QCOMPARE(phaseCount(), beforeStart + 1);
         scripted->deliver(Command::Motion,
                           LegacyCanFdCodec::floats({0.25f, 1.5f, -0.1f}) +
                               LegacyCanFdCodec::u16(3200) + LegacyCanFdCodec::u16(3300));
@@ -1300,7 +1298,6 @@ class CoreTests : public QObject {
         QCOMPARE(paired.first().at(1).toDouble(), feedback.seconds);
         QVERIFY(!d.connectionFailed());
         QVERIFY(d.motionActive());
-        d.stopPhaseAngleQuery();
         d.stopMotion();
     }
 

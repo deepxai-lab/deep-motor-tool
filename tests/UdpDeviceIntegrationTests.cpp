@@ -156,12 +156,12 @@ class UdpDeviceIntegrationTests final : public QObject {
         QCOMPARE(outputCalibrationResults.last().at(1).toUInt(), 0u);
         QCOMPARE(outputCalibrationResults.last().at(2).toUInt(), 0u);
 
-        device.startPhaseAngleQuery();
-        QTRY_VERIFY_WITH_TIMEOUT(phaseAngle.count() >= 5, 1000);
-        device.stopPhaseAngleQuery();
-        const int phaseCount = phaseAngle.count();
-        QTest::qWait(30);
-        QCOMPARE(phaseAngle.count(), phaseCount);
+        device.queryPhaseAngle();
+        QTRY_COMPARE_WITH_TIMEOUT(phaseAngle.count(), 1, 1000);
+        QTest::qWait(100);
+        QCOMPARE(phaseAngle.count(), 1);
+        device.queryPhaseAngle();
+        QTRY_COMPARE_WITH_TIMEOUT(phaseAngle.count(), 2, 1000);
 
         device.startAngleErrorQuery();
         QTRY_VERIFY_WITH_TIMEOUT(angleError.count() >= 5, 1000);
